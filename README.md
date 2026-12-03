@@ -4,7 +4,7 @@
 
 # libsepal
 
-[![npm](https://img.shields.io/badge/npm-@ttypt/sepal-CB3837?logo=npm)](npm/README.md)
+[![npm](https://img.shields.io/badge/npm-@tty--pt/sepal-CB3837?logo=npm)](npm/README.md)
 [![C99](https://img.shields.io/badge/C-C99-555?logo=c)](#)
 [![BSD-2-Clause](https://img.shields.io/badge/License-BSD--2--Clause-blue)](#)
 [![semantic-ANN](https://img.shields.io/badge/semantic-ANN-FF6B35)](#)
@@ -113,9 +113,10 @@ corm -X "sepal" --sepal="vector database" docs.db@sepal:a:s
 ## 5. Installation & Build
 
 ### Prebuilt Packages
-Prebuilt packages for Linux (APT / Alpine / Arch / Fedora-RHEL), macOS (Homebrew), Windows (winget / MSYS2), and OpenBSD are distributed via [tty.pt packages](https://github.com/tty-pt/ci/blob/main/docs/install.md). Use **libsepal** as the package name.
+Prebuilt packages for Linux (APT / Alpine / Arch / Fedora-RHEL), macOS (Homebrew), Windows (winget / MSYS2), and OpenBSD, and mobile static sysroots for Android (`https://tty.pt/android/` — `arm64-v8a`, `armeabi-v7a`, `x86_64`) and iOS (`https://tty.pt/ios/` — `libsepal.xcframework`) are distributed via [tty.pt packages](https://github.com/tty-pt/ci/blob/main/docs/install.md). Use **libsepal** as the package name.
 
 ### Build from Source
+Builds use shared `libstele` rules (`include ttypt/include.mk`):
 ```sh
 make                  # builds lib/libsepal.so
 make test             # run unit, property, and stress tests
@@ -124,12 +125,12 @@ sudo make install     # install headers and library to system
 
 ---
 
-## 6. JavaScript & WebAssembly Bindings (@ttypt/sepal)
+## 6. JavaScript & WebAssembly Bindings (@tty-pt/sepal)
 
 Official Node.js and Browser WebAssembly bindings are colocated in [`npm/`](npm/README.md):
 - **Two-Stage ANN Vector Search**: Fast bitwise Hamming sign-bit sketch pre-filtering with exact normalized cosine similarity reranking.
 - **Client-Side & Edge Semantic Search**: Run embeddings search in browser tabs and edge functions with precompiled `dist/sepal.wasm`.
-- **C Development Headers**: Install via `npm install @ttypt/sepal` and consume headers from `node_modules/@ttypt/sepal/include`.
+- **C Development Headers**: Install via `npm install @tty-pt/sepal` (from npm or `https://tty.pt/npm/`) and consume headers from `node_modules/@tty-pt/sepal/include`.
 
 👉 *For complete TypeScript usage, vector indexing guides, and API reference, see [npm/README.md](npm/README.md).*
 

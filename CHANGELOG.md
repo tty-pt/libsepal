@@ -1,13 +1,63 @@
 # Changelog
 
-## [1.3.0]
+## [1.5.3] - 2026-12-01
+- **Mobile Static Libraries (`android-lib` + `ios-lib`) (`.github/workflows/ci.yml`)**:
+  - Enabled Android (`arm64-v8a`, `x86_64`) and iOS (`arm64` device/simulator + `libsepal.xcframework.zip`) static library packaging and publishing (`2ee34b2`, `7e0f4ae`).
+- **Layer-0 `libstele/mk` Migration & Portable Make Modernization (`Makefile`, `tests/Makefile`, `Doxyfile`, `.github/workflows/ci.yml`)**:
+  - Declared `WASM_GLOBAL_BASE` directly in `Makefile`, migrated `tests/Makefile` to `ttypt/portable.mk`, adopted `include ttypt/include.mk` via Make search paths, dropped legacy `../mk` fallback, adopted `CFLAGS-LIB`/`CFLAGS-BIN`, eliminated duplicate `$(shell)`/`!=` forks, and ported Makefiles to OpenBSD + GNU Make (`1182775`, `358f76f`, `268b71b`, `22f2308`, `2aeceb3`, `4b71562`, `cc8d37c`, `fb13b04`).
+- **Standardized Package Metadata (`npm/package.json`, `npm/README.md`)**:
+  - Standardized author (`Paulo Quirino <quirinpa@gmail.com>`), `BSD-2-Clause` license, and npm `README.md` (`a28a21f`).
 
-- **HTOK Vector Embedding Ingestion (`rec_axis_store_typed`)**:
+## [1.5.2] - 2026-11-15
+
+- **In-Memory Embedding Cache, Curl Timeouts, Multiline JSON Escaping & `:b` UTF-8 Text Indexing (`src/libsepal.c`, `npm/package.json`)**:
+  - Cached `sepal-embed-cache.bin` in memory (`g_embed_mem_cache`) with `stat` size/`mtime` invalidation, eliminating repeated disk reads on embedding cache lookups.
+  - Added fast curl connection and request timeouts (`SEPAL_EMBED_CONNECT_TIMEOUT_MS` default 500 ms, `SEPAL_EMBED_TIMEOUT_MS` default 2500 ms, `CURLOPT_NOSIGNAL=1`) in `sepal_embed_fetch`.
+  - Properly escaped `\n`, `\r`, `\t`, and control characters (`< 0x20`) in `sepal_embed_body` JSON payloads so multiline summaries and code snippets embed cleanly.
+  - Supported plain UTF-8 text (and `[SUMMARY]\n` header extraction) in `:b` binary primary stores (`SessionStore`, `CodeStore`) inside `rec_axis_store_typed`.
+  - Gated stderr diagnostics on `CORM_QUIET` and added standalone prebuild RPATH in `npm/package.json`.
+
+## [1.5.1] - 2026-11-14
+
+- **Packaging (`npm/package.json`)**:
+  - Explicitly included `"prebuilds"` in `npm/package.json` `"files"`.
+
+## [1.5.0] - 2026-11-14
+
+- **Complete Node-API Bindings & Zero-Copy Float32Array Support (`npm/native/sepal_napi.c`, `npm/dist/index.js`)**:
+  - Bound `close` (`sepal_close`), `del` (`sepal_del`), `get` (`sepal_get`), `count` (`sepal_n`), `sketch` (`sepal_sketch`), `hamming`, `fillApprox` (`sepal_fill`), `rank` (`sepal_rank`), `storeTyped` (`rec_axis_store_typed`), `configureEmbeddings`, and `envConfig` with zero-copy `Float32Array` extraction.
+  - Removed `_memVectors` and `_vectors` JS `Map` fallbacks in `VectorIndex` and `SepalVectorAxis`.
+  - Requires `@tty-pt/corm` >=2.4.0 (`^2.4.0`) and `@tty-pt/stele` >=1.7.0 (`^1.7.0`).
+
+## [1.4.2] - 2026-11-13
+
+- **Packaging**:
+  - Requires `@tty-pt/corm` >=2.3.3 (`^2.3.3`) and `@tty-pt/stele` >=1.6.2 (`^1.6.2`).
+  - The npm tarball is built once by CI, with a self-contained native addon per platform (`prebuilds/<os>-<cpu>/`) next to `sepal.wasm`, and published as verified.
+
+## [1.4.1] - 2026-11-13
+
+- **Disjoint Global-Base & Detached Buffer Safety (`sepal.wasm`)**:
+  - Rebuilt `sepal.wasm` shared-memory reactor at `--global-base=1572864` and fixed memory growth ordering before TypedArray construction.
+  - Upgraded `@tty-pt/corm` to `>=2.3.2` (`^2.3.2`) and `@tty-pt/stele` to `>=1.6.1` (`^1.6.1`).
+
+## [1.4.0] - 2026-11-13
+
+- **Substrate & Corm v2.3.1 Alignment**:
+  - Upgraded dependencies to @tty-pt/corm@^2.3.1 (>=2.3.1) and @tty-pt/stele@^1.6.0 (>=1.6.0).
+  - Maintained zero-copy vector candidate ranking and Matryoshka dimension scaling.
+
+## [1.3.2] - 2026-11-03
+
+- **Standalone `@tty-pt/sepal` Package & WebAssembly Vector Engine**:
+  - Published `@tty-pt/sepal` providing Node-API native bindings and pure WebAssembly fallback (`sepal.wasm`).
+  - Added `npm/wasm/sepal_wasm.c` exporting `sepal_cosine`, `sepal_wasm_sketch`, and `sepal_wasm_hamming` via `ISO_EXPORT`.
+  - Links with `-Wl,--import-memory` for zero-copy vector candidate ranking alongside `@tty-pt/corm` and `@tty-pt/joint`.
+  - Adopted strict `peerDependencies` (`@tty-pt/stele: ">=1.5.0"`, `@tty-pt/corm: ">=2.2.0"`) and `devDependencies` (`@tty-pt/stele: "^1.5.2"`, `@tty-pt/corm: "^2.2.4"`).
+  - Migrated build to centralized `make wasm` in `external/mk/include.mk` with post-link `wasm-opt -O3` optimization.
+- **HTOK Vector Embedding Ingestion (`rec_axis_store_typed`) & In-Memory Caching**:
   - Exported `rec_axis_store_typed` enabling direct ingestion of vector embeddings from `libhyle-source`'s `.tok` binary containers into the Sepal vector store.
-- **In-Memory Store Rebuilding & Caching**:
-  - Ephemeral in-memory vector store rebuilding and embedding cache synchronization.
-- **Linker Purity & DT_RUNPATH Elimination**:
-  - Stripped `-Wl,-rpath,/home/quirinpa/.local/lib` and hardcoded `/home/` paths from root and test Makefiles.
+  - Added ephemeral in-memory vector store rebuilding and embedding cache synchronization, and stripped hardcoded linker RUNPATHs.
 
 ## [1.1.0]
 
@@ -26,65 +76,3 @@
 - **Performance**: flat sketch index (L2-resident at N=10k, ~3× faster prefilter), frozen-norm fused-dot rerank (semantically `sepal_cosine` within 1e-6), AVX2 fast paths (`vmovmskps` sign bits, XOR→nibble-LUT popcount, FMA cosine) with a scalar fallback. Vs the pre-AVX2 shipped config: total search 2.9×/4.3× faster at 384/768 dim.
 - **API**: `sepal_open`/`sepal_close`/`sepal_put`/`sepal_del`/`sepal_get`/`sepal_dim`/`sepal_full_dim`/`sepal_n`, `sepal_cosine`, `sepal_sketch`, `sepal_search`, `sepal_configure_embeddings` (set the embedding dim at runtime), plus the kernel adapters. Caller-opaque `rec_ref_t` (u32) refs — the store never maps refs to schemas.
 - Depends on `libcorm` for the recall-kernel approximation flag.
-
-## [0.3.0] - 2026-09-15
-- SIMD/opt tier (SEPAL-PERF, post-collapse): T0 compiler flags applied for
-  real + hand-written AVX2 lanes in both hot paths; besides `-O3` this is
-  the first release where POPCNT is actually emitted for the prefilter
-- T0 landed: `CFLAGS += -O3 -mpopcnt -mavx2 -mfma` (root `Makefile`);
-  GCC auto-vectorizes the fused-cosine stage-2 loops (packed AVX2/FMA)
-- AVX2 sketch: shared `sepal_sketch_words` helper (used by `sepal_sketch`
-  and `sepal_blob_put`), eight `vmovmskps` per 64-float word; tail word
-  (<64 dims) scalar, no OOB on non-multiple-of-64 dims (ASan-proven)
-- AVX2 prefilter: `sepal_popcnt_range` (4×u64 XOR→nibble-LUT in 256-bit
-  lanes) in both `prefilter` paths, scalar tail; safe on the last flat row
-- Scalar `#else` fallback retained behind `#ifdef __AVX2__`
-- Medians-of-3 @N=10k vs the pre-SIMD shipped config (bisect D):
-  @384 pref 785→235 (3.3×), rerank 307→213 (1.44×), total 934→320 (2.9×);
-  @768 pref 1233→279 (4.4×), rerank 343→210 (1.63×), total 1589→372 (4.3×)
-- Recall unchanged (bit-identical semantics): mean r@10 0.366 @384,
-  0.164 @768 — same as every prior tier
-- Gates: full `make test` exit 0, valgrind + asan + ubsan (intrinsics
-  instrumented via the T0 CFLAGS override) + fuzz clean
-
-## [0.2.0] - 2026-09-14
-- Perf tiers T0+T1+T2 (SEPAL-PERF quest, TDD RED→GREEN per tier, D1–D5)
-- T0: `CFLAGS := -g -O3 -mpopcnt`; `tests/TESTING.md` documents the
-  like-for-like bench + sanitizer CFLAGS-override recipe
-- T1: frozen-norm rerank — stage-2 scores come from one fused dot pass
-  over the blob floats with the put-frozen header norm and a
-  once-per-query prefix-norm table (`sepal_search`); single fused
-  dot+prefix pass in `sepal_rank`. Public `sepal_cosine` unchanged;
-  score-equivalence guards (1e-6) in `test_rank.c` / `test_search.c`
-- T2: flat in-memory sketch index (`idx_ref`/`idx_sk`/`idx_w` +
-  XXH32 ref→row slot map), rebuilt at open, maintained on put/del,
-  `prefilter()` scans contiguous rows; new public
-  `sepal_index_validate()`; mutation + search-parity groups in
-  `test_vecstore.c`
-- Bisect harness (`SEPAL_PERF_T1` guard kept; losing `SEPAL_PERF_T2`
-  fallback discarded): medians-of-3 @N=10k — T2 prefilter win confirmed
-  (~2.7–3.4×: 3617→1319 µs @768, 2096→616 µs @384); T1 within machine
-  noise. Machine load noise dominates absolutes (2–3× run-to-run)
-- Gates re-green: full `make test` exit 0 (incl. exact-order recall
-  property — no D1 relaxation needed), valgrind + asan + ubsan + fuzz
-  clean (two pre-existing kernel-side suppressions, unchanged)
-
-## [0.1.0] - 2026-09-10
-- Initial release: the meaning (semantic) axis for the recall kernel (R5a)
-- VEC1 binary blob store (`corm_mreg`, per-blob dims, matryoshka 256
-  truncation, sign-words-over-full-dim sketch, frozen norm): 1,136 B at
-  768/256; garbage/truncated/wrong-magic blobs decode to 0, never misread
-- Two-stage ANN `sepal_search` (Hamming top-m → exact cosine top-k,
-  `m = 10×k` default, `min_sim` at rerank, best-first, ties by asc ref)
-- Kernel adapters `sepal_fill_approx` (declares `REC_SET_APPROX` with owed
-  bound `m/n`; additive; `m==0` → full pool) + `sepal_rank` (exact cosine
-  callback)
-- Requires the site-tree libcorm kernel extension (`rec_set_set_approx` /
-  `rec_set_approx` / `rec_set_recall_bound` + join propagation); system
-  libcorm reinstall is a follow-on
-- Tests: 8 unit tiers (3,943 assertions) + persistence integration +
-  recall@k≡1 property (seeds 1/42/1337 × dims 64–768 × N up to 3000) +
-  blob-never-misreads property + 10k×768 stress; valgrind + asan + ubsan
-  clean (two documented kernel-side suppressions, not libsepal leaks);
-  bench: two-stage beats brute force 5–28× past N=1k
-- Examples: basic, twostage, persistence, kernel_form

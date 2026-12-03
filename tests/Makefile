@@ -1,130 +1,74 @@
 # Test suite Makefile for libsepal
 
-CC = cc
-CFLAGS = -g -Wall -Wextra -Wno-unused-function -I../include -I../../libcorm/include
-LDFLAGS = -L../lib -L../../libcorm/lib -L/usr/lib
-LDLIBS = -lsepal -lcorm -lqsys -lxxhash -lm
+include ttypt/portable.mk
 
-export LD_LIBRARY_PATH := $(abspath ../lib):$(LD_LIBRARY_PATH)
+CFLAGS := -g -Wall -Wextra -Wno-unused-function -I../include -I../../libcorm/include -I../../libstele/include $(CFLAGS-SANITIZE-$(SANITIZE))
+LDFLAGS := -L../lib -L../../libcorm/lib -L../../libstele/lib $(LDFLAGS-SANITIZE-$(SANITIZE))
+LDLIBS := -lsepal -lcorm -lstele -lxxhash -lm
 
-# Test directories
-UNIT_DIR = unit
-INTEGRATION_DIR = integration
-STRESS_DIR = stress
-BENCH_DIR = benchmark
-FUZZ_DIR = fuzz
-PROPERTY_DIR = property
+RUN_LD_PATH := ../lib:../../libcorm/lib:../../libstele/lib
+RUN_ENV = LD_LIBRARY_PATH="$(RUN_LD_PATH):$$LD_LIBRARY_PATH" DYLD_LIBRARY_PATH="$(RUN_LD_PATH):$$DYLD_LIBRARY_PATH"
 
-# Test source files
-UNIT_TESTS = $(wildcard $(UNIT_DIR)/test_*.c)
-INTEGRATION_TESTS = $(wildcard $(INTEGRATION_DIR)/test_*.c)
-STRESS_TESTS = $(wildcard $(STRESS_DIR)/test_*.c)
-BENCH_TESTS = $(wildcard $(BENCH_DIR)/bench_*.c)
-FUZZ_TESTS = $(wildcard $(FUZZ_DIR)/fuzz_*.c)
-PROPERTY_TESTS = $(wildcard $(PROPERTY_DIR)/test_*.c)
+UNIT_DIR := unit
+INTEGRATION_DIR := integration
+STRESS_DIR := stress
+BENCH_DIR := benchmark
+FUZZ_DIR := fuzz
+PROPERTY_DIR := property
 
-# Test executables
-UNIT_BINS = $(UNIT_TESTS:.c=)
-INTEGRATION_BINS = $(INTEGRATION_TESTS:.c=)
-STRESS_BINS = $(STRESS_TESTS:.c=)
-BENCH_BINS = $(BENCH_TESTS:.c=)
-FUZZ_BINS = $(FUZZ_TESTS:.c=)
-PROPERTY_BINS = $(PROPERTY_TESTS:.c=)
+UNIT_BINS != for f in $(UNIT_DIR)/test_*.c; do [ -f "$$f" ] && echo "$${f%.c}$(EXE)"; done || true
+INTEGRATION_BINS != for f in $(INTEGRATION_DIR)/test_*.c; do [ -f "$$f" ] && echo "$${f%.c}$(EXE)"; done || true
+STRESS_BINS != for f in $(STRESS_DIR)/test_*.c; do [ -f "$$f" ] && echo "$${f%.c}$(EXE)"; done || true
+BENCH_BINS != for f in $(BENCH_DIR)/bench_*.c; do [ -f "$$f" ] && echo "$${f%.c}$(EXE)"; done || true
+FUZZ_BINS != for f in $(FUZZ_DIR)/fuzz_*.c; do [ -f "$$f" ] && echo "$${f%.c}$(EXE)"; done || true
+PROPERTY_BINS != for f in $(PROPERTY_DIR)/test_*.c; do [ -f "$$f" ] && echo "$${f%.c}$(EXE)"; done || true
 
-ALL_BINS = $(UNIT_BINS) $(INTEGRATION_BINS) $(STRESS_BINS) $(BENCH_BINS) $(PROPERTY_BINS)
+ALL_BINS := $(UNIT_BINS) $(INTEGRATION_BINS) $(STRESS_BINS) $(BENCH_BINS) $(PROPERTY_BINS)
 
-# Color output
+TEST_BINS-test-unit        = $(UNIT_BINS)
+TEST_BINS-test-integration = $(INTEGRATION_BINS)
+TEST_BINS-test-stress      = $(STRESS_BINS)
+TEST_BINS-test-property    = $(PROPERTY_BINS)
+TEST_LABEL-test-unit        = Unit
+TEST_LABEL-test-integration = Integration
+TEST_LABEL-test-stress      = Stress
+TEST_LABEL-test-property    = Property-Based
+
 GREEN = \033[0;32m
 YELLOW = \033[0;33m
 RED = \033[0;31m
 NC = \033[0m
 
-.PHONY: all test test-unit test-integration test-stress test-all bench clean help
+.PHONY: all test test-unit test-integration test-stress test-property test-all bench clean help
 .PHONY: valgrind asan ubsan tsan coverage fuzz fuzz-standalone
+.SUFFIXES: .c $(EXE)
 
 all: $(ALL_BINS)
 
-# Build rules
-$(UNIT_DIR)/%: $(UNIT_DIR)/%.c test_common.h
-	@echo "$(GREEN)[BUILD]$(NC) $@"
-	@$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
+$(ALL_BINS): test_common.h
 
-$(INTEGRATION_DIR)/%: $(INTEGRATION_DIR)/%.c test_common.h
+.c$(EXE):
 	@echo "$(GREEN)[BUILD]$(NC) $@"
-	@$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
+	@$(cc) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
 
-$(STRESS_DIR)/%: $(STRESS_DIR)/%.c test_common.h
+$(BENCH_BINS):
 	@echo "$(GREEN)[BUILD]$(NC) $@"
-	@$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
+	@$(cc) $(CFLAGS) -O3 ${@:.exe=}.c -o $@ $(LDFLAGS) $(LDLIBS)
 
-$(BENCH_DIR)/%: $(BENCH_DIR)/%.c test_common.h
-	@echo "$(GREEN)[BUILD]$(NC) $@"
-	@$(CC) $(CFLAGS) -O3 $< -o $@ $(LDFLAGS) $(LDLIBS)
+$(FUZZ_BINS):
+	@echo "$(GREEN)[BUILD] $@ (standalone)$(NC)"
+	@$(cc) $(CFLAGS) -DSTANDALONE ${@:.exe=}.c -o $@ $(LDFLAGS) $(LDLIBS)
 
-$(PROPERTY_DIR)/%: $(PROPERTY_DIR)/%.c test_common.h
-	@echo "$(GREEN)[BUILD]$(NC) $@"
-	@$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
-
-# Test runners
 test-unit: $(UNIT_BINS)
-	@echo "$(YELLOW)=== Running Unit Tests ===$(NC)"
-	@failed=0; \
-	for test in $(UNIT_BINS); do \
-		if [ -f $$test ]; then \
-			./$$test || failed=$$((failed + 1)); \
-		fi; \
-	done; \
-	if [ $$failed -eq 0 ]; then \
-		echo "$(GREEN)All unit tests passed!$(NC)"; \
-	else \
-		echo "$(RED)$$failed unit test(s) failed$(NC)"; \
-		exit 1; \
-	fi
-
 test-integration: $(INTEGRATION_BINS)
-	@echo "$(YELLOW)=== Running Integration Tests ===$(NC)"
-	@failed=0; \
-	for test in $(INTEGRATION_BINS); do \
-		if [ -f $$test ]; then \
-			./$$test || failed=$$((failed + 1)); \
-		fi; \
-	done; \
-	if [ $$failed -eq 0 ]; then \
-		echo "$(GREEN)All integration tests passed!$(NC)"; \
-	else \
-		echo "$(RED)$$failed integration test(s) failed$(NC)"; \
-		exit 1; \
-	fi
-
 test-stress: $(STRESS_BINS)
-	@echo "$(YELLOW)=== Running Stress Tests ===$(NC)"
-	@failed=0; \
-	for test in $(STRESS_BINS); do \
-		if [ -f $$test ]; then \
-			./$$test || failed=$$((failed + 1)); \
-		fi; \
-	done; \
-	if [ $$failed -eq 0 ]; then \
-		echo "$(GREEN)All stress tests passed!$(NC)"; \
-	else \
-		echo "$(RED)$$failed stress test(s) failed$(NC)"; \
-		exit 1; \
-	fi
-
 test-property: $(PROPERTY_BINS)
-	@echo "$(YELLOW)=== Running Property-Based Tests ===$(NC)"
-	@failed=0; \
-	for test in $(PROPERTY_BINS); do \
-		if [ -f $$test ]; then \
-			./$$test || failed=$$((failed + 1)); \
-		fi; \
-	done; \
-	if [ $$failed -eq 0 ]; then \
-		echo "$(GREEN)All property tests passed!$(NC)"; \
-	else \
-		echo "$(RED)$$failed property test(s) failed$(NC)"; \
-		exit 1; \
-	fi
+test-unit test-integration test-stress test-property:
+	@echo "$(YELLOW)=== Running $(TEST_LABEL-$@) Tests ===$(NC)"
+	@failed=0; export $(RUN_ENV); \
+	for t in $(TEST_BINS-$@); do [ -f "$$t" ] && { ./$$t || failed=$$((failed + 1)); }; done; \
+	if [ $$failed -eq 0 ]; then echo "$(GREEN)All $(TEST_LABEL-$@) tests passed!$(NC)"; \
+	else echo "$(RED)$$failed $(TEST_LABEL-$@) test(s) failed$(NC)"; exit 1; fi
 
 test-all: test-unit test-integration test-property test-stress
 	@echo "$(GREEN)=== All Tests Passed ===$(NC)"
@@ -132,16 +76,12 @@ test-all: test-unit test-integration test-property test-stress
 # Fuzz testing targets
 fuzz-standalone: $(FUZZ_BINS)
 	@echo "$(YELLOW)=== Running Fuzz Tests (Standalone) ===$(NC)"
-	@for fuzz in $(FUZZ_BINS); do \
+	@export $(RUN_ENV); for fuzz in $(FUZZ_BINS); do \
 		if [ -f $$fuzz ]; then \
 			echo "$(GREEN)[RUN]$$fuzz$(NC)"; \
 			./$$fuzz || exit 1; \
 		fi; \
 	done
-
-$(FUZZ_DIR)/%: $(FUZZ_DIR)/%.c
-	@echo "$(GREEN)[BUILD]$$@ (standalone)$(NC)"
-	@$(CC) $(CFLAGS) -DSTANDALONE $< -o $@ $(LDFLAGS) $(LDLIBS)
 
 fuzz: $(FUZZ_BINS)
 	@echo "$(YELLOW)=== Fuzz targets built ===$(NC)"
@@ -153,32 +93,29 @@ test: test-unit test-integration test-property test-stress
 
 bench: $(BENCH_BINS)
 	@echo "$(YELLOW)=== Running Benchmarks ===$(NC)"
-	@for bench in $(BENCH_BINS); do \
+	@export $(RUN_ENV); for bench in $(BENCH_BINS); do \
 		if [ -f $$bench ]; then \
 			./$$bench; \
 		fi; \
 	done
 
 # Sanitizer builds
-asan: CFLAGS += -fsanitize=address -fno-omit-frame-pointer
-asan: LDFLAGS += -fsanitize=address
-asan: clean all
+asan:
+	$(MAKE) clean all SANITIZE=1
 	@echo "$(GREEN)Built with AddressSanitizer$(NC)"
 
-ubsan: CFLAGS += -fsanitize=undefined
-ubsan: LDFLAGS += -fsanitize=undefined
-ubsan: clean all
+ubsan:
+	$(MAKE) clean all CFLAGS="$(CFLAGS) -fsanitize=undefined" LDFLAGS="$(LDFLAGS) -fsanitize=undefined"
 	@echo "$(GREEN)Built with UndefinedBehaviorSanitizer$(NC)"
 
-tsan: CFLAGS += -fsanitize=thread
-tsan: LDFLAGS += -fsanitize=thread
-tsan: clean all
+tsan:
+	$(MAKE) clean all CFLAGS="$(CFLAGS) -fsanitize=thread" LDFLAGS="$(LDFLAGS) -fsanitize=thread"
 	@echo "$(GREEN)Built with ThreadSanitizer$(NC)"
 
 # Memory checking
 valgrind: all
 	@echo "$(YELLOW)=== Running tests with Valgrind ===$(NC)"
-	@for test in $(UNIT_BINS) $(INTEGRATION_BINS); do \
+	@export $(RUN_ENV); for test in $(UNIT_BINS) $(INTEGRATION_BINS); do \
 		if [ -f $$test ]; then \
 			echo "$(YELLOW)[VALGRIND]$(NC) $$test"; \
 			valgrind --leak-check=full --error-exitcode=1 --quiet --suppressions=valgrind.supp ./$$test || exit 1; \
@@ -187,9 +124,8 @@ valgrind: all
 	@echo "$(GREEN)Valgrind checks passed!$(NC)"
 
 # Code coverage
-coverage: CFLAGS += --coverage
-coverage: LDFLAGS += --coverage
-coverage: clean all test
+coverage:
+	$(MAKE) clean all test CFLAGS="$(CFLAGS) --coverage" LDFLAGS="$(LDFLAGS) --coverage"
 	@echo "$(YELLOW)=== Generating Coverage Report ===$(NC)"
 	@lcov --capture --directory . --output-file coverage.info
 	@lcov --remove coverage.info '/usr/*' --output-file coverage.info

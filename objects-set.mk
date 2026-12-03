@@ -1,1 +1,1 @@
-CFLAGS-libsepal-o := -fPIC
+CFLAGS-libsepal-o += ${CFLAGS-LIB}
